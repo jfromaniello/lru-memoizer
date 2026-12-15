@@ -131,7 +131,7 @@ export function syncMemoizer<T1, T2, T3, T4, T5, T6, TResult>(
     emitter.emit(event, ...parameters);
   }
 
-  function isPromise(result: any): boolean {
+  function isPromise(result: any): result is PromiseLike<any> {
     // detect native, bluebird, A+ promises
     return result && result.then && typeof result.then === 'function';
   }
@@ -184,6 +184,14 @@ export function syncMemoizer<T1, T2, T3, T4, T5, T6, TResult>(
       cache.set(key, result, { ttl: itemTTL(...args.concat([result])) });
     } else {
       cache.set(key, result);
+    }
+
+    if (isPromise(result)) {
+      result.then(undefined, () => {
+        if (cache.peek(key) === result) {
+          cache.delete(key);
+        }
+      });
     }
 
     return processResult(result);
